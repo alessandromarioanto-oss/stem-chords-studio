@@ -256,7 +256,7 @@
     <!-- 1. Connessione e Caricamento -->
     <div class="card">
       <h1>Stem & Chords Studio — Sala Prove</h1>
-      <p class="sub">Carica un brano MP3/WAV: separa gli strumenti, riconosce gli accordi in italiano e ti aiuta ad allenarti.</p>
+      <p class="sub">Carica un file MP3/WAV oppure incolla un link YouTube: separa gli strumenti e riconosce gli accordi in italiano.</p>
       <div class="row">
         <input id="backendUrl" class="grow" type="text" value="https://quartet-snuff-buddy.ngrok-free.dev" placeholder="URL del backend Colab (https://...)" />
         <button id="btnPing">Test Connessione</button>
@@ -264,7 +264,11 @@
       </div>
       <div class="row">
         <input id="audioFile" type="file" accept="audio/*" />
-        <button id="btnProcess" class="primary" disabled>Elabora Brano (Stem + Accordi)</button>
+        <button id="btnProcess" class="primary" disabled>Elabora File</button>
+      </div>
+      <div class="row">
+        <input id="ytUrl" class="grow" type="text" placeholder="Incolla link YouTube (es. https://www.youtube.com/watch?v=...)" />
+        <button id="btnProcessYt" class="primary" disabled>Elabora da YouTube</button>
       </div>
       <div id="statusText" class="status"></div>
     </div>
@@ -376,6 +380,7 @@
     let durationSec = 0;
     let playbackRate = 1.0;
     let rafId = null;
+    let isConnected = false;
 
     // Loop A-B
     let loopA = null;
@@ -432,6 +437,11 @@
       el("statusText").textContent = msg;
     }
 
+    function syncInputButtons() {
+      el("btnProcess").disabled = !isConnected || el("audioFile").files.length === 0;
+      el("btnProcessYt").disabled = !isConnected || el("ytUrl").value.trim().length === 0;
+    }
+
     async function checkHealth() {
       const base = getBaseUrl();
       if (!base) return;
@@ -440,19 +450,20 @@
           headers: { "ngrok-skip-browser-warning": "true" }
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
+        isConnected = true;
         el("connBadge").textContent = "Colab Connesso";
         el("connBadge").className = "badge ok";
-        if (el("audioFile").files.length > 0) el("btnProcess").disabled = false;
       } catch (err) {
+        isConnected = false;
         el("connBadge").textContent = "Non raggiungibile";
         el("connBadge").className = "badge warn";
       }
+      syncInputButtons();
     }
 
     el("btnPing").addEventListener("click", checkHealth);
-    el("audioFile").addEventListener("change", () => {
-      el("btnProcess").disabled = el("audioFile").files.length === 0;
-    });
+    el("audioFile").addEventListener("change", syncInputButtons);
+    el("ytUrl").addEventListener("input", syncInputButtons);
 
     function refreshChordsDisplay() {
       el("detectedKey").textContent = estimateKey(rawChords);
@@ -743,6 +754,56 @@
       });
     }
 
+    async function loadPipelineResult(data, base) {
+      if (data.error) throw new Error(data.error);
+
+      ensureAudioContext();
+      tracks = {};
+      durationSec = 0;
+
+      for (const [key, relPath] of Object.entries(data.stems)) {
+        const audioResp = await fetch(`${base}${relPath}`, {
+          headers: { "ngrok-skip-browser-warning": "true" }
+        });
+        const arrBuf = await audioResp.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arrBuf);
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.value = 1.0;
+        gainNode.connect(audioCtx.destination);
+
+        tracks[key] = {
+          buffer: decoded,
+          gainNode,
+          source: null,
+          volume: 1.0,
+          mute: false,
+          solo: false
+        };
+        durationSec = Math.max(durationSec, decoded.duration);
+      }
+
+      rawChords = data.chords || [];
+      loopA = null;
+      loopB = null;
+      loopEnabled = false;
+      el("btnSetA").textContent = "Punto A: --:--";
+      el("btnSetB").textContent = "Punto B: --:--";
+      el("btnToggleLoop").textContent = "Loop OFF";
+      el("btnToggleLoop").classList.remove("active-warn");
+
+      renderStemsUI();
+      refreshChordsDisplay();
+      updateTimeAndChords(0);
+
+      [
+        "btnPlay", "btnPause", "btnStop", "btnBack5", "btnFwd5",
+        "seekBar", "speedSelect", "btnSetA", "btnSetB", "btnToggleLoop",
+        "btnClearLoop", "btnCountIn", "btnExportChords"
+      ].forEach((id) => el(id).disabled = false);
+
+      setStatus("Pronto! Tutti gli strumenti e gli accordi sono sincronizzati.");
+    }
+
     el("btnProcess").addEventListener("click", async () => {
       const file = el("audioFile").files[0];
       const base = getBaseUrl();
@@ -750,7 +811,8 @@
 
       stopPlayback();
       el("btnProcess").disabled = true;
-      setStatus("Caricamento brano su Colab in corso... Demucs sta separando gli strumenti (può richiedere 20-60s).");
+      el("btnProcessYt").disabled = true;
+      setStatus("Caricamento file su Colab in corso... Demucs sta separando gli strumenti (può richiedere 20-60s).");
 
       try {
         const formData = new FormData();
@@ -763,56 +825,40 @@
         });
         if (!res.ok) throw new Error("Errore dal server Colab (" + res.status + ")");
         const data = await res.json();
-
-        ensureAudioContext();
-        tracks = {};
-        durationSec = 0;
-
-        for (const [key, relPath] of Object.entries(data.stems)) {
-          const audioResp = await fetch(`${base}${relPath}`, {
-            headers: { "ngrok-skip-browser-warning": "true" }
-          });
-          const arrBuf = await audioResp.arrayBuffer();
-          const decoded = await audioCtx.decodeAudioData(arrBuf);
-          const gainNode = audioCtx.createGain();
-          gainNode.gain.value = 1.0;
-          gainNode.connect(audioCtx.destination);
-
-          tracks[key] = {
-            buffer: decoded,
-            gainNode,
-            source: null,
-            volume: 1.0,
-            mute: false,
-            solo: false
-          };
-          durationSec = Math.max(durationSec, decoded.duration);
-        }
-
-        rawChords = data.chords || [];
-        loopA = null;
-        loopB = null;
-        loopEnabled = false;
-        el("btnSetA").textContent = "Punto A: --:--";
-        el("btnSetB").textContent = "Punto B: --:--";
-        el("btnToggleLoop").textContent = "Loop OFF";
-        el("btnToggleLoop").classList.remove("active-warn");
-
-        renderStemsUI();
-        refreshChordsDisplay();
-        updateTimeAndChords(0);
-
-        [
-          "btnPlay", "btnPause", "btnStop", "btnBack5", "btnFwd5",
-          "seekBar", "speedSelect", "btnSetA", "btnSetB", "btnToggleLoop",
-          "btnClearLoop", "btnCountIn", "btnExportChords"
-        ].forEach((id) => el(id).disabled = false);
-
-        setStatus("Pronto! Tutti gli strumenti e gli accordi sono sincronizzati.");
+        await loadPipelineResult(data, base);
       } catch (err) {
-        setStatus("Errore: " + err.message + " — verifica che la cella su Colab sia ancora attiva.");
+        setStatus("Errore: " + err.message);
       } finally {
-        el("btnProcess").disabled = false;
+        syncInputButtons();
+      }
+    });
+
+    el("btnProcessYt").addEventListener("click", async () => {
+      const url = el("ytUrl").value.trim();
+      const base = getBaseUrl();
+      if (!url || !base) return;
+
+      stopPlayback();
+      el("btnProcess").disabled = true;
+      el("btnProcessYt").disabled = true;
+      setStatus("Estrazione audio da YouTube e separazione tracce con Demucs in corso...");
+
+      try {
+        const res = await fetch(`${base}/process-youtube`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true"
+          },
+          body: JSON.stringify({ url })
+        });
+        if (!res.ok) throw new Error("Errore dal server Colab (" + res.status + ")");
+        const data = await res.json();
+        await loadPipelineResult(data, base);
+      } catch (err) {
+        setStatus("Errore YouTube: " + err.message + " — se YouTube blocca il link, carica direttamente il file MP3/WAV.");
+      } finally {
+        syncInputButtons();
       }
     });
 
