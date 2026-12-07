@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stem & Chords Studio — Sala Prove & Accordi IT</title>
+  <style>
+    :root {
+      --bg: #0c0f16;
+      --panel: #141925;
+      --panel-2: #1c2334;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #273047;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    input[type="text"], input[type="number"], select {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    input[type="text"].grow { flex: 1; min-width: 240px; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      color: #07090f;
+    }
+    button.active-pill {
+      background: rgba(56,189,248,0.2);
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+    button.active-warn {
+      background: rgba(245,158,11,0.2);
+      border-color: var(--warn);
+      color: #fcd34d;
+    }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(34,197,94,0.4); }
+    .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.4); }
+    .status {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--accent);
+      min-height: 18px;
+    }
+    .transport {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="range"].seek {
+      flex: 1;
+      min-width: 200px;
+      accent-color: var(--accent);
+    }
+    .time {
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-width: 105px;
+      text-align: right;
+    }
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tool-group label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .stems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .stem {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .stem-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+    .stem-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .stem-controls button {
+      flex: 1;
+      padding: 7px 8px;
+      font-size: 0.82rem;
+    }
+    .stem-controls button.active-mute {
+      background: rgba(239,68,68,0.2);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+    .stem-controls button.active-solo {
+      background: rgba(56,189,248,0.2);
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+    input[type="range"].vol {
+      width: 100%;
+      accent-color: var(--accent-2);
+    }
+    .chord-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .chord-big {
+      font-size: 2.7rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+    .chord-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .chords-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .chord-chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chord-chip.current {
+      background: rgba(56,189,248,0.2);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+    .chord-chip .t {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .chord-chip .edit-icon {
+      color: var(--muted);
+      font-size: 0.75rem;
+      opacity: 0.7;
+    }
+    .kbd-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    kbd {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 1. Connessione e Caricamento -->
+    <div class="card">
+      <h1>Stem & Chords Studio — Sala Prove</h1>
+      <p class="sub">Carica un brano MP3/WAV: separa gli strumenti, riconosce gli accordi in italiano e ti aiuta ad allenarti.</p>
+      <div class="row">
+        <input id="backendUrl" class="grow" type="text" value="https://quartet-snuff-buddy.ngrok-free.dev" placeholder="URL del backend Colab (https://...)" />
+        <button id="btnPing">Test Connessione</button>
+        <span id="connBadge" class="badge warn">Non verificato</span>
+      </div>
+      <div class="row">
+        <input id="audioFile" type="file" accept="audio/*" />
+        <button id="btnProcess" class="primary" disabled>Elabora Brano (Stem + Accordi)</button>
+      </div>
+      <div id="statusText" class="status"></div>
+    </div>
+
+    <!-- 2. Player, Velocità, Loop A-B, Metronomo -->
+    <div class="card">
+      <div class="transport">
+        <button id="btnPlay" class="primary" disabled>Play</button>
+        <button id="btnPause" disabled>Pausa</button>
+        <button id="btnStop" disabled>Stop</button>
+        <button id="btnBack5" disabled>-5s</button>
+        <button id="btnFwd5" disabled>+5s</button>
+        <input id="seekBar" class="seek" type="range" min="0" max="100" step="0.1" value="0" disabled />
+        <div id="timeLabel" class="time">00:00 / 00:00</div>
+      </div>
+
+      <div class="tools-bar">
+        <div class="tool-group">
+          <label for="speedSelect">Velocità:</label>
+          <select id="speedSelect" disabled>
+            <option value="0.7">0.70x (Lento)</option>
+            <option value="0.85">0.85x (Studio)</option>
+            <option value="1" selected>1.00x (Normale)</option>
+            <option value="1.15">1.15x</option>
+          </select>
+        </div>
+
+        <div class="tool-group">
+          <label>Loop A-B:</label>
+          <button id="btnSetA" disabled>Punto A: --:--</button>
+          <button id="btnSetB" disabled>Punto B: --:--</button>
+          <button id="btnToggleLoop" disabled>Loop OFF</button>
+          <button id="btnClearLoop" disabled>Reset</button>
+        </div>
+
+        <div class="tool-group">
+          <label for="bpmInput">Metronomo BPM:</label>
+          <input id="bpmInput" type="number" min="40" max="240" value="120" style="width:72px;" />
+          <button id="btnMetro">Click OFF</button>
+          <button id="btnCountIn" disabled>4 Battiti + Play</button>
+        </div>
+      </div>
+      <div class="kbd-hint">
+        Scorciatoie rapide: <kbd>Spazio</kbd> Play/Pausa · <kbd>←</kbd>/<kbd>→</kbd> -5s/+5s · <kbd>1</kbd>-<kbd>4</kbd> Mute rapido Voce/Batteria/Basso/Altro
+      </div>
+    </div>
+
+    <!-- 3. Accordi, Tonalità, Trasposizione e Modifica -->
+    <div class="card">
+      <div class="chord-header">
+        <div>
+          <div class="sub">
+            Accordo attuale · Tonalità stimata: <strong id="detectedKey" style="color:var(--text);">—</strong>
+          </div>
+          <div id="currentChord" class="chord-big">—</div>
+          <div id="nextChords" class="sub">Prossimi: —</div>
+        </div>
+
+        <div class="chord-actions">
+          <div class="tool-group">
+            <label>Trasponi:</label>
+            <button id="btnTransDown">-1</button>
+            <span id="transLabel" style="min-width:34px; text-align:center; font-weight:700;">0</span>
+            <button id="btnTransUp">+1</button>
+          </div>
+          <button id="btnLang">Notazione: IT (Do Re Mi)</button>
+          <button id="btnExportChords" disabled>Copia Accordi</button>
+        </div>
+      </div>
+      <div class="sub" style="margin-top:8px;">Clicca su un accordo per saltare a quel punto · Doppio clic per correggerlo a mano.</div>
+      <div id="chordsList" class="chords-list"></div>
+    </div>
+
+    <!-- 4. Canali Mixer -->
+    <div class="card">
+      <div class="sub" style="margin-bottom:12px;">Mixer Strumenti (Volume, Mute, Solo sincronizzati)</div>
+      <div id="stemsGrid" class="stems-grid">
+        <div class="sub">Nessuna traccia caricata ancora.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STEM_ORDER = ["vocals", "drums", "bass", "other"];
+    const STEM_LABELS = {
+      vocals: "1. Voce",
+      drums: "2. Batteria",
+      bass: "3. Basso",
+      other: "4. Chitarra / Altro"
+    };
+
+    const CHROMATIC_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const FLAT_TO_SHARP = { "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#" };
+    const NOTE_MAP_IT = {
+      "C#": "Do#", "Db": "Reb", "D#": "Re#", "Eb": "Mib",
+      "F#": "Fa#", "Gb": "Solb", "G#": "Sol#", "Ab": "Lab",
+      "A#": "La#", "Bb": "Sib",
+      "C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"
+    };
+
+    let useItalian = true;
+    let transposeSemitones = 0;
+    let rawChords = [];
+    let audioCtx = null;
+    let tracks = {};
+    let isPlaying = false;
+    let startTimeCtx = 0;
+    let offsetSec = 0;
+    let durationSec = 0;
+    let playbackRate = 1.0;
+    let rafId = null;
+
+    // Loop A-B
+    let loopA = null;
+    let loopB = null;
+    let loopEnabled = false;
+
+    // Metronomo
+    let metroOn = false;
+    let metroTimer = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function transposeRoot(root, semitones) {
+      const normalized = FLAT_TO_SHARP[root] || root;
+      const idx = CHROMATIC_SHARP.indexOf(normalized);
+      if (idx === -1) return root;
+      const nextIdx = (idx + semitones + 120) % 12;
+      return CHROMATIC_SHARP[nextIdx];
+    }
+
+    function formatChord(chord) {
+      if (!chord || chord === "-") return chord;
+      const match = chord.match(/^(C#|Db|D#|Eb|F#|Gb|G#|Ab|A#|Bb|[CDEFGAB])(.*)$/);
+      if (!match) return chord;
+      const transposedRoot = transposeRoot(match[1], transposeSemitones);
+      const suffix = match[2] || "";
+      const finalRoot = useItalian ? (NOTE_MAP_IT[transposedRoot] || transposedRoot) : transposedRoot;
+      return finalRoot + suffix;
+    }
+
+    function estimateKey(chords) {
+      const counts = {};
+      chords.forEach((c) => {
+        if (!c.chord || c.chord === "-") return;
+        counts[c.chord] = (counts[c.chord] || 0) + 1;
+      });
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (!sorted.length) return "—";
+      return formatChord(sorted[0][0]);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function getBaseUrl() {
+      return el("backendUrl").value.trim().replace(/\/+$/, "");
+    }
+
+    function setStatus(msg) {
+      el("statusText").textContent = msg;
+    }
+
+    async function checkHealth() {
+      const base = getBaseUrl();
+      if (!base) return;
+      try {
+        const res = await fetch(`${base}/health`, {
+          headers: { "ngrok-skip-browser-warning": "true" }
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        el("connBadge").textContent = "Colab Connesso";
+        el("connBadge").className = "badge ok";
+        if (el("audioFile").files.length > 0) el("btnProcess").disabled = false;
+      } catch (err) {
+        el("connBadge").textContent = "Non raggiungibile";
+        el("connBadge").className = "badge warn";
+      }
+    }
+
+    el("btnPing").addEventListener("click", checkHealth);
+    el("audioFile").addEventListener("change", () => {
+      el("btnProcess").disabled = el("audioFile").files.length === 0;
+    });
+
+    function refreshChordsDisplay() {
+      el("detectedKey").textContent = estimateKey(rawChords);
+      renderChordsList();
+      updateChordsAt(getCurrentTime());
+    }
+
+    el("btnLang").addEventListener("click", () => {
+      useItalian = !useItalian;
+      el("btnLang").textContent = useItalian ? "Notazione: IT (Do Re Mi)" : "Notazione: EN (C D E)";
+      refreshChordsDisplay();
+    });
+
+    el("btnTransDown").addEventListener("click", () => {
+      transposeSemitones = Math.max(-6, transposeSemitones - 1);
+      el("transLabel").textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
+      refreshChordsDisplay();
+    });
+
+    el("btnTransUp").addEventListener("click", () => {
+      transposeSemitones = Math.min(6, transposeSemitones + 1);
+      el("transLabel").textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
+      refreshChordsDisplay();
+    });
+
+    el("btnExportChords").addEventListener("click", async () => {
+      if (!rawChords.length) return;
+      const lines = rawChords.map((c) => `[${formatTime(c.time)}] ${formatChord(c.chord)}`);
+      const text = `Tonalità: ${estimateKey(rawChords)}\n\n` + lines.join("\n");
+      await navigator.clipboard.writeText(text);
+      setStatus("Sequenza accordi copiata negli appunti!");
+    });
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playClickSound(accent = false) {
+      ensureAudioContext();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = accent ? 1100 : 800;
+      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.065);
+    }
+
+    function toggleMetronome() {
+      metroOn = !metroOn;
+      el("btnMetro").textContent = metroOn ? "Click ON" : "Click OFF";
+      el("btnMetro").classList.toggle("active-pill", metroOn);
+      clearInterval(metroTimer);
+      if (metroOn) {
+        let beat = 0;
+        const bpm = Math.max(40, Math.min(240, Number(el("bpmInput").value) || 120));
+        const intervalMs = 60000 / bpm;
+        playClickSound(true);
+        metroTimer = setInterval(() => {
+          beat = (beat + 1) % 4;
+          playClickSound(beat === 0);
+        }, intervalMs);
+      }
+    }
+
+    el("btnMetro").addEventListener("click", toggleMetronome);
+    el("bpmInput").addEventListener("change", () => {
+      if (metroOn) {
+        toggleMetronome();
+        toggleMetronome();
+      }
+    });
+
+    el("btnCountIn").addEventListener("click", () => {
+      if (!Object.keys(tracks).length) return;
+      pausePlayback();
+      const bpm = Math.max(40, Math.min(240, Number(el("bpmInput").value) || 120));
+      const intervalMs = 60000 / bpm;
+      let count = 0;
+      setStatus("Conteggio: 1...");
+      playClickSound(true);
+      const timer = setInterval(() => {
+        count++;
+        if (count < 4) {
+          setStatus(`Conteggio: ${count + 1}...`);
+          playClickSound(false);
+        } else {
+          clearInterval(timer);
+          setStatus("Via!");
+          startPlayback(offsetSec);
+        }
+      }, intervalMs);
+    });
+
+    function applyGains() {
+      const anySolo = Object.values(tracks).some((t) => t.solo);
+      Object.values(tracks).forEach((t) => {
+        if (!t.gainNode) return;
+        const audible = !t.mute && (!anySolo || t.solo);
+        t.gainNode.gain.value = audible ? t.volume : 0;
+      });
+    }
+
+    function stopSourcesOnly() {
+      Object.values(tracks).forEach((t) => {
+        if (t.source) {
+          try { t.source.stop(); } catch (_) {}
+          t.source.disconnect();
+          t.source = null;
+        }
+      });
+    }
+
+    function getCurrentTime() {
+      if (!isPlaying || !audioCtx) return offsetSec;
+      const elapsed = (audioCtx.currentTime - startTimeCtx) * playbackRate;
+      return Math.min(offsetSec + elapsed, durationSec);
+    }
+
+    function startPlayback(fromSec = offsetSec) {
+      if (!Object.keys(tracks).length) return;
+      ensureAudioContext();
+      stopSourcesOnly();
+
+      offsetSec = Math.max(0, Math.min(fromSec, durationSec));
+      startTimeCtx = audioCtx.currentTime;
+      isPlaying = true;
+
+      Object.values(tracks).forEach((t) => {
+        const src = audioCtx.createBufferSource();
+        src.buffer = t.buffer;
+        src.playbackRate.value = playbackRate;
+        src.connect(t.gainNode);
+        src.start(0, offsetSec);
+        t.source = src;
+      });
+
+      applyGains();
+      cancelAnimationFrame(rafId);
+      loopUI();
+    }
+
+    function pausePlayback() {
+      if (!isPlaying) return;
+      offsetSec = getCurrentTime();
+      isPlaying = false;
+      stopSourcesOnly();
+      cancelAnimationFrame(rafId);
+      updateTimeAndChords(offsetSec);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      offsetSec = (loopEnabled && loopA !== null) ? loopA : 0;
+      stopSourcesOnly();
+      cancelAnimationFrame(rafId);
+      updateTimeAndChords(offsetSec);
+    }
+
+    function jumpTo(targetSec) {
+      const clamped = Math.max(0, Math.min(targetSec, durationSec));
+      const wasPlaying = isPlaying;
+      stopSourcesOnly();
+      offsetSec = clamped;
+      updateTimeAndChords(offsetSec);
+      if (wasPlaying) startPlayback(offsetSec);
+    }
+
+    function updateChordsAt(sec) {
+      if (!rawChords.length) {
+        el("currentChord").textContent = "—";
+        el("nextChords").textContent = "Prossimi: —";
+        return;
+      }
+      let activeIdx = 0;
+      for (let i = 0; i < rawChords.length; i++) {
+        if (rawChords[i].time <= sec) activeIdx = i;
+        else break;
+      }
+      const cur = rawChords[activeIdx];
+      el("currentChord").textContent = formatChord(cur.chord);
+
+      const nextList = rawChords.slice(activeIdx + 1, activeIdx + 4).map((c) => formatChord(c.chord));
+      el("nextChords").textContent = "Prossimi: " + (nextList.length ? nextList.join("  →  ") : "Fine brano");
+
+      document.querySelectorAll(".chord-chip").forEach((chip, idx) => {
+        chip.classList.toggle("current", idx === activeIdx);
+      });
+    }
+
+    function updateTimeAndChords(sec) {
+      el("seekBar").value = durationSec ? (sec / durationSec) * 100 : 0;
+      el("timeLabel").textContent = `${formatTime(sec)} / ${formatTime(durationSec)}`;
+      updateChordsAt(sec);
+    }
+
+    function loopUI() {
+      if (!isPlaying) return;
+      const nowSec = getCurrentTime();
+
+      if (loopEnabled && loopA !== null && loopB !== null && loopB > loopA && nowSec >= loopB) {
+        startPlayback(loopA);
+        return;
+      }
+
+      updateTimeAndChords(nowSec);
+      if (nowSec >= durationSec) {
+        stopPlayback();
+        return;
+      }
+      rafId = requestAnimationFrame(loopUI);
+    }
+
+    function renderChordsList() {
+      const container = el("chordsList");
+      container.innerHTML = "";
+      rawChords.forEach((item, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chord-chip";
+        btn.innerHTML = `<span class="t">${formatTime(item.time)}</span><strong>${formatChord(item.chord)}</strong><span class="edit-icon">✎</span>`;
+        btn.addEventListener("click", () => jumpTo(item.time));
+        btn.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          const edited = prompt("Inserisci accordo in notazione inglese (es. Am, C, G7, F#m):", item.chord);
+          if (edited && edited.trim()) {
+            rawChords[index].chord = edited.trim();
+            refreshChordsDisplay();
+          }
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderStemsUI() {
+      const grid = el("stemsGrid");
+      grid.innerHTML = "";
+      STEM_ORDER.forEach((key) => {
+        const t = tracks[key];
+        if (!t) return;
+        const card = document.createElement("div");
+        card.className = "stem";
+        card.dataset.key = key;
+        card.innerHTML = `
+          <div class="stem-head">
+            <span>${STEM_LABELS[key] || key}</span>
+            <span class="vol-val">100%</span>
+          </div>
+          <input type="range" class="vol" min="0" max="150" value="100" />
+          <div class="stem-controls">
+            <button type="button" class="btn-mute">Mute</button>
+            <button type="button" class="btn-solo">Solo</button>
+          </div>
+        `;
+        const slider = card.querySelector(".vol");
+        const volLabel = card.querySelector(".vol-val");
+        const btnMute = card.querySelector(".btn-mute");
+        const btnSolo = card.querySelector(".btn-solo");
+
+        slider.addEventListener("input", () => {
+          t.volume = Number(slider.value) / 100;
+          volLabel.textContent = `${slider.value}%`;
+          applyGains();
+        });
+
+        btnMute.addEventListener("click", () => {
+          t.mute = !t.mute;
+          btnMute.classList.toggle("active-mute", t.mute);
+          applyGains();
+        });
+
+        btnSolo.addEventListener("click", () => {
+          t.solo = !t.solo;
+          btnSolo.classList.toggle("active-solo", t.solo);
+          applyGains();
+        });
+
+        t.toggleMuteUI = () => btnMute.click();
+        grid.appendChild(card);
+      });
+    }
+
+    el("btnProcess").addEventListener("click", async () => {
+      const file = el("audioFile").files[0];
+      const base = getBaseUrl();
+      if (!file || !base) return;
+
+      stopPlayback();
+      el("btnProcess").disabled = true;
+      setStatus("Caricamento brano su Colab in corso... Demucs sta separando gli strumenti (può richiedere 20-60s).");
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch(`${base}/process`, {
+          method: "POST",
+          headers: { "ngrok-skip-browser-warning": "true" },
+          body: formData
+        });
+        if (!res.ok) throw new Error("Errore dal server Colab (" + res.status + ")");
+        const data = await res.json();
+
+        ensureAudioContext();
+        tracks = {};
+        durationSec = 0;
+
+        for (const [key, relPath] of Object.entries(data.stems)) {
+          const audioResp = await fetch(`${base}${relPath}`, {
+            headers: { "ngrok-skip-browser-warning": "true" }
+          });
+          const arrBuf = await audioResp.arrayBuffer();
+          const decoded = await audioCtx.decodeAudioData(arrBuf);
+          const gainNode = audioCtx.createGain();
+          gainNode.gain.value = 1.0;
+          gainNode.connect(audioCtx.destination);
+
+          tracks[key] = {
+            buffer: decoded,
+            gainNode,
+            source: null,
+            volume: 1.0,
+            mute: false,
+            solo: false
+          };
+          durationSec = Math.max(durationSec, decoded.duration);
+        }
+
+        rawChords = data.chords || [];
+        loopA = null;
+        loopB = null;
+        loopEnabled = false;
+        el("btnSetA").textContent = "Punto A: --:--";
+        el("btnSetB").textContent = "Punto B: --:--";
+        el("btnToggleLoop").textContent = "Loop OFF";
+        el("btnToggleLoop").classList.remove("active-warn");
+
+        renderStemsUI();
+        refreshChordsDisplay();
+        updateTimeAndChords(0);
+
+        [
+          "btnPlay", "btnPause", "btnStop", "btnBack5", "btnFwd5",
+          "seekBar", "speedSelect", "btnSetA", "btnSetB", "btnToggleLoop",
+          "btnClearLoop", "btnCountIn", "btnExportChords"
+        ].forEach((id) => el(id).disabled = false);
+
+        setStatus("Pronto! Tutti gli strumenti e gli accordi sono sincronizzati.");
+      } catch (err) {
+        setStatus("Errore: " + err.message + " — verifica che la cella su Colab sia ancora attiva.");
+      } finally {
+        el("btnProcess").disabled = false;
+      }
+    });
+
+    el("btnPlay").addEventListener("click", () => { if (!isPlaying) startPlayback(offsetSec); });
+    el("btnPause").addEventListener("click", pausePlayback);
+    el("btnStop").addEventListener("click", stopPlayback);
+    el("btnBack5").addEventListener("click", () => jumpTo(getCurrentTime() - 5));
+    el("btnFwd5").addEventListener("click", () => jumpTo(getCurrentTime() + 5));
+
+    el("speedSelect").addEventListener("change", (e) => {
+      const cur = getCurrentTime();
+      playbackRate = Number(e.target.value) || 1.0;
+      if (isPlaying) startPlayback(cur);
+    });
+
+    el("btnSetA").addEventListener("click", () => {
+      loopA = getCurrentTime();
+      el("btnSetA").textContent = `Punto A: ${formatTime(loopA)}`;
+    });
+
+    el("btnSetB").addEventListener("click", () => {
+      loopB = getCurrentTime();
+      el("btnSetB").textContent = `Punto B: ${formatTime(loopB)}`;
+      if (loopA !== null && loopB > loopA) {
+        loopEnabled = true;
+        el("btnToggleLoop").textContent = "Loop ON";
+        el("btnToggleLoop").classList.add("active-warn");
+      }
+    });
+
+    el("btnToggleLoop").addEventListener("click", () => {
+      if (loopA === null || loopB === null || loopB <= loopA) {
+        setStatus("Imposta prima Punto A e Punto B (con B successivo ad A).");
+        return;
+      }
+      loopEnabled = !loopEnabled;
+      el("btnToggleLoop").textContent = loopEnabled ? "Loop ON" : "Loop OFF";
+      el("btnToggleLoop").classList.toggle("active-warn", loopEnabled);
+    });
+
+    el("btnClearLoop").addEventListener("click", () => {
+      loopA = null;
+      loopB = null;
+      loopEnabled = false;
+      el("btnSetA").textContent = "Punto A: --:--";
+      el("btnSetB").textContent = "Punto B: --:--";
+      el("btnToggleLoop").textContent = "Loop OFF";
+      el("btnToggleLoop").classList.remove("active-warn");
+    });
+
+    el("seekBar").addEventListener("input", (e) => {
+      if (!durationSec) return;
+      jumpTo((Number(e.target.value) / 100) * durationSec);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (!Object.keys(tracks).length) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        isPlaying ? pausePlayback() : startPlayback(offsetSec);
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        jumpTo(getCurrentTime() - 5);
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        jumpTo(getCurrentTime() + 5);
+      } else if (["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
+        const idx = Number(e.code.replace("Digit", "")) - 1;
+        const key = STEM_ORDER[idx];
+        if (tracks[key] && tracks[key].toggleMuteUI) tracks[key].toggleMuteUI();
+      }
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>
