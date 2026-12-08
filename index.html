@@ -38,6 +38,7 @@
       padding: 16px;
     }
     h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    h2 { margin: 0 0 8px; font-size: 1.05rem; }
     .sub { color: var(--muted); font-size: 0.9rem; margin: 0; }
     .row {
       display: flex;
@@ -46,13 +47,19 @@
       align-items: center;
       margin-top: 12px;
     }
-    input[type="text"], input[type="number"], select {
+    input[type="text"], input[type="number"], select, textarea {
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 9px 12px;
       border-radius: 10px;
       font-size: 0.9rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 95px;
+      resize: vertical;
+      line-height: 1.45;
     }
     input[type="text"].grow { flex: 1; min-width: 240px; }
     button {
@@ -207,7 +214,7 @@
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 12px;
-      max-height: 190px;
+      max-height: 180px;
       overflow-y: auto;
     }
     .chord-chip {
@@ -236,6 +243,45 @@
       font-size: 0.75rem;
       opacity: 0.7;
     }
+    .lyrics-box {
+      margin-top: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      display: grid;
+      gap: 6px;
+    }
+    .lyric-line {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .lyric-line:hover { border-color: var(--border); }
+    .lyric-line.active {
+      background: rgba(168,85,247,0.18);
+      border-color: var(--accent-2);
+      font-weight: 700;
+    }
+    .lyric-chord {
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+      font-size: 0.88rem;
+    }
+    .lyric-time {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .kbd-hint {
       font-size: 0.78rem;
       color: var(--muted);
@@ -256,7 +302,7 @@
     <!-- 1. Connessione e Caricamento -->
     <div class="card">
       <h1>Stem & Chords Studio — Sala Prove</h1>
-      <p class="sub">Carica un file MP3/WAV oppure incolla un link YouTube: separa gli strumenti e riconosce gli accordi in italiano.</p>
+      <p class="sub">Carica un brano MP3/WAV: separa gli strumenti, riconosce gli accordi in italiano e sincronizza testo e tonalità.</p>
       <div class="row">
         <input id="backendUrl" class="grow" type="text" value="https://quartet-snuff-buddy.ngrok-free.dev" placeholder="URL del backend Colab (https://...)" />
         <button id="btnPing">Test Connessione</button>
@@ -264,11 +310,7 @@
       </div>
       <div class="row">
         <input id="audioFile" type="file" accept="audio/*" />
-        <button id="btnProcess" class="primary" disabled>Elabora File</button>
-      </div>
-      <div class="row">
-        <input id="ytUrl" class="grow" type="text" placeholder="Incolla link YouTube (es. https://www.youtube.com/watch?v=...)" />
-        <button id="btnProcessYt" class="primary" disabled>Elabora da YouTube</button>
+        <button id="btnProcess" class="primary" disabled>Elabora Brano (Stem + Accordi)</button>
       </div>
       <div id="statusText" class="status"></div>
     </div>
@@ -316,12 +358,12 @@
       </div>
     </div>
 
-    <!-- 3. Accordi, Tonalità, Trasposizione e Modifica -->
+    <!-- 3. Accordi, Cambio Tonalità e Modifica -->
     <div class="card">
       <div class="chord-header">
         <div>
           <div class="sub">
-            Accordo attuale · Tonalità stimata: <strong id="detectedKey" style="color:var(--text);">—</strong>
+            Accordo attuale · Tonalità attiva: <strong id="detectedKey" style="color:var(--text);">—</strong>
           </div>
           <div id="currentChord" class="chord-big">—</div>
           <div id="nextChords" class="sub">Prossimi: —</div>
@@ -329,10 +371,22 @@
 
         <div class="chord-actions">
           <div class="tool-group">
-            <label>Trasponi:</label>
-            <button id="btnTransDown">-1</button>
-            <span id="transLabel" style="min-width:34px; text-align:center; font-weight:700;">0</span>
-            <button id="btnTransUp">+1</button>
+            <label for="keySelect">Cambio Tonalità:</label>
+            <select id="keySelect">
+              <option value="-6">-6 semitoni</option>
+              <option value="-5">-5 semitoni</option>
+              <option value="-4">-4 semitoni</option>
+              <option value="-3">-3 semitoni</option>
+              <option value="-2">-2 semitoni</option>
+              <option value="-1">-1 semitono</option>
+              <option value="0" selected>0 (Originale)</option>
+              <option value="1">+1 semitono</option>
+              <option value="2">+2 semitoni</option>
+              <option value="3">+3 semitoni</option>
+              <option value="4">+4 semitoni</option>
+              <option value="5">+5 semitoni</option>
+              <option value="6">+6 semitoni</option>
+            </select>
           </div>
           <button id="btnLang">Notazione: IT (Do Re Mi)</button>
           <button id="btnExportChords" disabled>Copia Accordi</button>
@@ -342,7 +396,23 @@
       <div id="chordsList" class="chords-list"></div>
     </div>
 
-    <!-- 4. Canali Mixer -->
+    <!-- 4. Testo Sincronizzato agli Accordi -->
+    <div class="card">
+      <h2>Testo / Strofe Sincronizzate agli Accordi</h2>
+      <p class="sub">Incolla il testo del brano (una frase per riga): le righe si distribuiscono e si sincronizzano automaticamente con gli accordi in tempo reale.</p>
+      <div class="row">
+        <textarea id="lyricsInput" placeholder="Scrivi o incolla qui il testo della canzone (una riga per strofa/frase)..."></textarea>
+      </div>
+      <div class="row">
+        <button id="btnSyncLyrics" class="primary">Sincronizza Testo agli Accordi</button>
+        <button id="btnClearLyrics">Svuota Testo</button>
+      </div>
+      <div id="lyricsBox" class="lyrics-box">
+        <div class="sub">Nessun testo sincronizzato ancora.</div>
+      </div>
+    </div>
+
+    <!-- 5. Canali Mixer -->
     <div class="card">
       <div class="sub" style="margin-bottom:12px;">Mixer Strumenti (Volume, Mute, Solo sincronizzati)</div>
       <div id="stemsGrid" class="stems-grid">
@@ -372,6 +442,7 @@
     let useItalian = true;
     let transposeSemitones = 0;
     let rawChords = [];
+    let syncedLyrics = []; // { time, text, chord }
     let audioCtx = null;
     let tracks = {};
     let isPlaying = false;
@@ -380,14 +451,11 @@
     let durationSec = 0;
     let playbackRate = 1.0;
     let rafId = null;
-    let isConnected = false;
 
-    // Loop A-B
     let loopA = null;
     let loopB = null;
     let loopEnabled = false;
 
-    // Metronomo
     let metroOn = false;
     let metroTimer = null;
 
@@ -411,530 +479,20 @@
       return finalRoot + suffix;
     }
 
+    function getChordAtTime(sec) {
+      if (!rawChords.length) return "-";
+      let activeIdx = 0;
+      for (let i = 0; i < rawChords.length; i++) {
+        if (rawChords[i].time <= sec) activeIdx = i;
+        else break;
+      }
+      return rawChords[activeIdx].chord;
+    }
+
     function estimateKey(chords) {
       const counts = {};
       chords.forEach((c) => {
         if (!c.chord || c.chord === "-") return;
         counts[c.chord] = (counts[c.chord] || 0) + 1;
       });
-      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      if (!sorted.length) return "—";
-      return formatChord(sorted[0][0]);
-    }
-
-    function formatTime(sec) {
-      if (!isFinite(sec) || sec < 0) sec = 0;
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    }
-
-    function getBaseUrl() {
-      return el("backendUrl").value.trim().replace(/\/+$/, "");
-    }
-
-    function setStatus(msg) {
-      el("statusText").textContent = msg;
-    }
-
-    function syncInputButtons() {
-      el("btnProcess").disabled = !isConnected || el("audioFile").files.length === 0;
-      el("btnProcessYt").disabled = !isConnected || el("ytUrl").value.trim().length === 0;
-    }
-
-    async function checkHealth() {
-      const base = getBaseUrl();
-      if (!base) return;
-      try {
-        const res = await fetch(`${base}/health`, {
-          headers: { "ngrok-skip-browser-warning": "true" }
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        isConnected = true;
-        el("connBadge").textContent = "Colab Connesso";
-        el("connBadge").className = "badge ok";
-      } catch (err) {
-        isConnected = false;
-        el("connBadge").textContent = "Non raggiungibile";
-        el("connBadge").className = "badge warn";
-      }
-      syncInputButtons();
-    }
-
-    el("btnPing").addEventListener("click", checkHealth);
-    el("audioFile").addEventListener("change", syncInputButtons);
-    el("ytUrl").addEventListener("input", syncInputButtons);
-
-    function refreshChordsDisplay() {
-      el("detectedKey").textContent = estimateKey(rawChords);
-      renderChordsList();
-      updateChordsAt(getCurrentTime());
-    }
-
-    el("btnLang").addEventListener("click", () => {
-      useItalian = !useItalian;
-      el("btnLang").textContent = useItalian ? "Notazione: IT (Do Re Mi)" : "Notazione: EN (C D E)";
-      refreshChordsDisplay();
-    });
-
-    el("btnTransDown").addEventListener("click", () => {
-      transposeSemitones = Math.max(-6, transposeSemitones - 1);
-      el("transLabel").textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
-      refreshChordsDisplay();
-    });
-
-    el("btnTransUp").addEventListener("click", () => {
-      transposeSemitones = Math.min(6, transposeSemitones + 1);
-      el("transLabel").textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
-      refreshChordsDisplay();
-    });
-
-    el("btnExportChords").addEventListener("click", async () => {
-      if (!rawChords.length) return;
-      const lines = rawChords.map((c) => `[${formatTime(c.time)}] ${formatChord(c.chord)}`);
-      const text = `Tonalità: ${estimateKey(rawChords)}\n\n` + lines.join("\n");
-      await navigator.clipboard.writeText(text);
-      setStatus("Sequenza accordi copiata negli appunti!");
-    });
-
-    function ensureAudioContext() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-      }
-    }
-
-    function playClickSound(accent = false) {
-      ensureAudioContext();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = accent ? 1100 : 800;
-      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.065);
-    }
-
-    function toggleMetronome() {
-      metroOn = !metroOn;
-      el("btnMetro").textContent = metroOn ? "Click ON" : "Click OFF";
-      el("btnMetro").classList.toggle("active-pill", metroOn);
-      clearInterval(metroTimer);
-      if (metroOn) {
-        let beat = 0;
-        const bpm = Math.max(40, Math.min(240, Number(el("bpmInput").value) || 120));
-        const intervalMs = 60000 / bpm;
-        playClickSound(true);
-        metroTimer = setInterval(() => {
-          beat = (beat + 1) % 4;
-          playClickSound(beat === 0);
-        }, intervalMs);
-      }
-    }
-
-    el("btnMetro").addEventListener("click", toggleMetronome);
-    el("bpmInput").addEventListener("change", () => {
-      if (metroOn) {
-        toggleMetronome();
-        toggleMetronome();
-      }
-    });
-
-    el("btnCountIn").addEventListener("click", () => {
-      if (!Object.keys(tracks).length) return;
-      pausePlayback();
-      const bpm = Math.max(40, Math.min(240, Number(el("bpmInput").value) || 120));
-      const intervalMs = 60000 / bpm;
-      let count = 0;
-      setStatus("Conteggio: 1...");
-      playClickSound(true);
-      const timer = setInterval(() => {
-        count++;
-        if (count < 4) {
-          setStatus(`Conteggio: ${count + 1}...`);
-          playClickSound(false);
-        } else {
-          clearInterval(timer);
-          setStatus("Via!");
-          startPlayback(offsetSec);
-        }
-      }, intervalMs);
-    });
-
-    function applyGains() {
-      const anySolo = Object.values(tracks).some((t) => t.solo);
-      Object.values(tracks).forEach((t) => {
-        if (!t.gainNode) return;
-        const audible = !t.mute && (!anySolo || t.solo);
-        t.gainNode.gain.value = audible ? t.volume : 0;
-      });
-    }
-
-    function stopSourcesOnly() {
-      Object.values(tracks).forEach((t) => {
-        if (t.source) {
-          try { t.source.stop(); } catch (_) {}
-          t.source.disconnect();
-          t.source = null;
-        }
-      });
-    }
-
-    function getCurrentTime() {
-      if (!isPlaying || !audioCtx) return offsetSec;
-      const elapsed = (audioCtx.currentTime - startTimeCtx) * playbackRate;
-      return Math.min(offsetSec + elapsed, durationSec);
-    }
-
-    function startPlayback(fromSec = offsetSec) {
-      if (!Object.keys(tracks).length) return;
-      ensureAudioContext();
-      stopSourcesOnly();
-
-      offsetSec = Math.max(0, Math.min(fromSec, durationSec));
-      startTimeCtx = audioCtx.currentTime;
-      isPlaying = true;
-
-      Object.values(tracks).forEach((t) => {
-        const src = audioCtx.createBufferSource();
-        src.buffer = t.buffer;
-        src.playbackRate.value = playbackRate;
-        src.connect(t.gainNode);
-        src.start(0, offsetSec);
-        t.source = src;
-      });
-
-      applyGains();
-      cancelAnimationFrame(rafId);
-      loopUI();
-    }
-
-    function pausePlayback() {
-      if (!isPlaying) return;
-      offsetSec = getCurrentTime();
-      isPlaying = false;
-      stopSourcesOnly();
-      cancelAnimationFrame(rafId);
-      updateTimeAndChords(offsetSec);
-    }
-
-    function stopPlayback() {
-      isPlaying = false;
-      offsetSec = (loopEnabled && loopA !== null) ? loopA : 0;
-      stopSourcesOnly();
-      cancelAnimationFrame(rafId);
-      updateTimeAndChords(offsetSec);
-    }
-
-    function jumpTo(targetSec) {
-      const clamped = Math.max(0, Math.min(targetSec, durationSec));
-      const wasPlaying = isPlaying;
-      stopSourcesOnly();
-      offsetSec = clamped;
-      updateTimeAndChords(offsetSec);
-      if (wasPlaying) startPlayback(offsetSec);
-    }
-
-    function updateChordsAt(sec) {
-      if (!rawChords.length) {
-        el("currentChord").textContent = "—";
-        el("nextChords").textContent = "Prossimi: —";
-        return;
-      }
-      let activeIdx = 0;
-      for (let i = 0; i < rawChords.length; i++) {
-        if (rawChords[i].time <= sec) activeIdx = i;
-        else break;
-      }
-      const cur = rawChords[activeIdx];
-      el("currentChord").textContent = formatChord(cur.chord);
-
-      const nextList = rawChords.slice(activeIdx + 1, activeIdx + 4).map((c) => formatChord(c.chord));
-      el("nextChords").textContent = "Prossimi: " + (nextList.length ? nextList.join("  →  ") : "Fine brano");
-
-      document.querySelectorAll(".chord-chip").forEach((chip, idx) => {
-        chip.classList.toggle("current", idx === activeIdx);
-      });
-    }
-
-    function updateTimeAndChords(sec) {
-      el("seekBar").value = durationSec ? (sec / durationSec) * 100 : 0;
-      el("timeLabel").textContent = `${formatTime(sec)} / ${formatTime(durationSec)}`;
-      updateChordsAt(sec);
-    }
-
-    function loopUI() {
-      if (!isPlaying) return;
-      const nowSec = getCurrentTime();
-
-      if (loopEnabled && loopA !== null && loopB !== null && loopB > loopA && nowSec >= loopB) {
-        startPlayback(loopA);
-        return;
-      }
-
-      updateTimeAndChords(nowSec);
-      if (nowSec >= durationSec) {
-        stopPlayback();
-        return;
-      }
-      rafId = requestAnimationFrame(loopUI);
-    }
-
-    function renderChordsList() {
-      const container = el("chordsList");
-      container.innerHTML = "";
-      rawChords.forEach((item, index) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "chord-chip";
-        btn.innerHTML = `<span class="t">${formatTime(item.time)}</span><strong>${formatChord(item.chord)}</strong><span class="edit-icon">✎</span>`;
-        btn.addEventListener("click", () => jumpTo(item.time));
-        btn.addEventListener("dblclick", (e) => {
-          e.stopPropagation();
-          const edited = prompt("Inserisci accordo in notazione inglese (es. Am, C, G7, F#m):", item.chord);
-          if (edited && edited.trim()) {
-            rawChords[index].chord = edited.trim();
-            refreshChordsDisplay();
-          }
-        });
-        container.appendChild(btn);
-      });
-    }
-
-    function renderStemsUI() {
-      const grid = el("stemsGrid");
-      grid.innerHTML = "";
-      STEM_ORDER.forEach((key) => {
-        const t = tracks[key];
-        if (!t) return;
-        const card = document.createElement("div");
-        card.className = "stem";
-        card.dataset.key = key;
-        card.innerHTML = `
-          <div class="stem-head">
-            <span>${STEM_LABELS[key] || key}</span>
-            <span class="vol-val">100%</span>
-          </div>
-          <input type="range" class="vol" min="0" max="150" value="100" />
-          <div class="stem-controls">
-            <button type="button" class="btn-mute">Mute</button>
-            <button type="button" class="btn-solo">Solo</button>
-          </div>
-        `;
-        const slider = card.querySelector(".vol");
-        const volLabel = card.querySelector(".vol-val");
-        const btnMute = card.querySelector(".btn-mute");
-        const btnSolo = card.querySelector(".btn-solo");
-
-        slider.addEventListener("input", () => {
-          t.volume = Number(slider.value) / 100;
-          volLabel.textContent = `${slider.value}%`;
-          applyGains();
-        });
-
-        btnMute.addEventListener("click", () => {
-          t.mute = !t.mute;
-          btnMute.classList.toggle("active-mute", t.mute);
-          applyGains();
-        });
-
-        btnSolo.addEventListener("click", () => {
-          t.solo = !t.solo;
-          btnSolo.classList.toggle("active-solo", t.solo);
-          applyGains();
-        });
-
-        t.toggleMuteUI = () => btnMute.click();
-        grid.appendChild(card);
-      });
-    }
-
-    async function loadPipelineResult(data, base) {
-      if (data.error) throw new Error(data.error);
-
-      ensureAudioContext();
-      tracks = {};
-      durationSec = 0;
-
-      for (const [key, relPath] of Object.entries(data.stems)) {
-        const audioResp = await fetch(`${base}${relPath}`, {
-          headers: { "ngrok-skip-browser-warning": "true" }
-        });
-        const arrBuf = await audioResp.arrayBuffer();
-        const decoded = await audioCtx.decodeAudioData(arrBuf);
-        const gainNode = audioCtx.createGain();
-        gainNode.gain.value = 1.0;
-        gainNode.connect(audioCtx.destination);
-
-        tracks[key] = {
-          buffer: decoded,
-          gainNode,
-          source: null,
-          volume: 1.0,
-          mute: false,
-          solo: false
-        };
-        durationSec = Math.max(durationSec, decoded.duration);
-      }
-
-      rawChords = data.chords || [];
-      loopA = null;
-      loopB = null;
-      loopEnabled = false;
-      el("btnSetA").textContent = "Punto A: --:--";
-      el("btnSetB").textContent = "Punto B: --:--";
-      el("btnToggleLoop").textContent = "Loop OFF";
-      el("btnToggleLoop").classList.remove("active-warn");
-
-      renderStemsUI();
-      refreshChordsDisplay();
-      updateTimeAndChords(0);
-
-      [
-        "btnPlay", "btnPause", "btnStop", "btnBack5", "btnFwd5",
-        "seekBar", "speedSelect", "btnSetA", "btnSetB", "btnToggleLoop",
-        "btnClearLoop", "btnCountIn", "btnExportChords"
-      ].forEach((id) => el(id).disabled = false);
-
-      setStatus("Pronto! Tutti gli strumenti e gli accordi sono sincronizzati.");
-    }
-
-    el("btnProcess").addEventListener("click", async () => {
-      const file = el("audioFile").files[0];
-      const base = getBaseUrl();
-      if (!file || !base) return;
-
-      stopPlayback();
-      el("btnProcess").disabled = true;
-      el("btnProcessYt").disabled = true;
-      setStatus("Caricamento file su Colab in corso... Demucs sta separando gli strumenti (può richiedere 20-60s).");
-
-      try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const res = await fetch(`${base}/process`, {
-          method: "POST",
-          headers: { "ngrok-skip-browser-warning": "true" },
-          body: formData
-        });
-        if (!res.ok) throw new Error("Errore dal server Colab (" + res.status + ")");
-        const data = await res.json();
-        await loadPipelineResult(data, base);
-      } catch (err) {
-        setStatus("Errore: " + err.message);
-      } finally {
-        syncInputButtons();
-      }
-    });
-
-    el("btnProcessYt").addEventListener("click", async () => {
-      const url = el("ytUrl").value.trim();
-      const base = getBaseUrl();
-      if (!url || !base) return;
-
-      stopPlayback();
-      el("btnProcess").disabled = true;
-      el("btnProcessYt").disabled = true;
-      setStatus("Estrazione audio da YouTube e separazione tracce con Demucs in corso...");
-
-      try {
-        const res = await fetch(`${base}/process-youtube`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true"
-          },
-          body: JSON.stringify({ url })
-        });
-        if (!res.ok) throw new Error("Errore dal server Colab (" + res.status + ")");
-        const data = await res.json();
-        await loadPipelineResult(data, base);
-      } catch (err) {
-        setStatus("Errore YouTube: " + err.message + " — se YouTube blocca il link, carica direttamente il file MP3/WAV.");
-      } finally {
-        syncInputButtons();
-      }
-    });
-
-    el("btnPlay").addEventListener("click", () => { if (!isPlaying) startPlayback(offsetSec); });
-    el("btnPause").addEventListener("click", pausePlayback);
-    el("btnStop").addEventListener("click", stopPlayback);
-    el("btnBack5").addEventListener("click", () => jumpTo(getCurrentTime() - 5));
-    el("btnFwd5").addEventListener("click", () => jumpTo(getCurrentTime() + 5));
-
-    el("speedSelect").addEventListener("change", (e) => {
-      const cur = getCurrentTime();
-      playbackRate = Number(e.target.value) || 1.0;
-      if (isPlaying) startPlayback(cur);
-    });
-
-    el("btnSetA").addEventListener("click", () => {
-      loopA = getCurrentTime();
-      el("btnSetA").textContent = `Punto A: ${formatTime(loopA)}`;
-    });
-
-    el("btnSetB").addEventListener("click", () => {
-      loopB = getCurrentTime();
-      el("btnSetB").textContent = `Punto B: ${formatTime(loopB)}`;
-      if (loopA !== null && loopB > loopA) {
-        loopEnabled = true;
-        el("btnToggleLoop").textContent = "Loop ON";
-        el("btnToggleLoop").classList.add("active-warn");
-      }
-    });
-
-    el("btnToggleLoop").addEventListener("click", () => {
-      if (loopA === null || loopB === null || loopB <= loopA) {
-        setStatus("Imposta prima Punto A e Punto B (con B successivo ad A).");
-        return;
-      }
-      loopEnabled = !loopEnabled;
-      el("btnToggleLoop").textContent = loopEnabled ? "Loop ON" : "Loop OFF";
-      el("btnToggleLoop").classList.toggle("active-warn", loopEnabled);
-    });
-
-    el("btnClearLoop").addEventListener("click", () => {
-      loopA = null;
-      loopB = null;
-      loopEnabled = false;
-      el("btnSetA").textContent = "Punto A: --:--";
-      el("btnSetB").textContent = "Punto B: --:--";
-      el("btnToggleLoop").textContent = "Loop OFF";
-      el("btnToggleLoop").classList.remove("active-warn");
-    });
-
-    el("seekBar").addEventListener("input", (e) => {
-      if (!durationSec) return;
-      jumpTo((Number(e.target.value) / 100) * durationSec);
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
-      if (!Object.keys(tracks).length) return;
-
-      if (e.code === "Space") {
-        e.preventDefault();
-        isPlaying ? pausePlayback() : startPlayback(offsetSec);
-      } else if (e.code === "ArrowLeft") {
-        e.preventDefault();
-        jumpTo(getCurrentTime() - 5);
-      } else if (e.code === "ArrowRight") {
-        e.preventDefault();
-        jumpTo(getCurrentTime() + 5);
-      } else if (["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
-        const idx = Number(e.code.replace("Digit", "")) - 1;
-        const key = STEM_ORDER[idx];
-        if (tracks[key] && tracks[key].toggleMuteUI) tracks[key].toggleMuteUI();
-      }
-    });
-
-    checkHealth();
-  </script>
-</body>
-</html>
+      const sorted = Object.entries(counts).sort((
