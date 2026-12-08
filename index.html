@@ -47,19 +47,13 @@
       align-items: center;
       margin-top: 12px;
     }
-    input[type="text"], input[type="number"], select, textarea {
+    input[type="text"], input[type="number"], select {
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 9px 12px;
       border-radius: 10px;
       font-size: 0.9rem;
-    }
-    textarea {
-      width: 100%;
-      min-height: 95px;
-      resize: vertical;
-      line-height: 1.45;
     }
     input[type="text"].grow { flex: 1; min-width: 240px; }
     button {
@@ -105,7 +99,6 @@
       font-size: 0.88rem;
       color: var(--accent);
       min-height: 18px;
-      word-break: break-word;
     }
     .transport {
       display: flex;
@@ -250,7 +243,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
-      max-height: 240px;
+      max-height: 260px;
       overflow-y: auto;
       display: grid;
       gap: 6px;
@@ -267,7 +260,7 @@
     }
     .lyric-line:hover { border-color: var(--border); }
     .lyric-line.active {
-      background: rgba(168,85,247,0.18);
+      background: rgba(168,85,247,0.2);
       border-color: var(--accent-2);
       font-weight: 700;
     }
@@ -303,15 +296,15 @@
     <!-- 1. Connessione e Caricamento -->
     <div class="card">
       <h1>Stem & Chords Studio — Sala Prove</h1>
-      <p class="sub">Carica un brano MP3/WAV: separa gli strumenti, riconosce gli accordi in italiano e sincronizza testo e tonalità.</p>
+      <p class="sub">Carica un brano MP3/WAV: separa gli strumenti, riconosce gli accordi in italiano e sincronizza automaticamente testo e tonalità.</p>
       <div class="row">
-        <input id="backendUrl" class="grow" type="text" value="https://quartet-snuff-buddy.ngrok-free.dev" placeholder="URL del backend Colab (https://...)" />
+        <input id="backendUrl" class="grow" type="text" value="" placeholder="Incolla qui l'URL del backend Colab (https://...ngrok-free.dev)" />
         <button id="btnPing">Test Connessione</button>
         <span id="connBadge" class="badge warn">Non verificato</span>
       </div>
       <div class="row">
         <input id="audioFile" type="file" accept="audio/*" />
-        <button id="btnProcess" class="primary" disabled>Elabora Brano (Stem + Accordi)</button>
+        <button id="btnProcess" class="primary" disabled>Elabora Brano (Stem + Accordi + Testo)</button>
       </div>
       <div id="statusText" class="status"></div>
     </div>
@@ -397,19 +390,12 @@
       <div id="chordsList" class="chords-list"></div>
     </div>
 
-    <!-- 4. Testo Sincronizzato agli Accordi -->
+    <!-- 4. Testo Rilevato e Sincronizzato Automaticamente -->
     <div class="card">
-      <h2>Testo / Strofe Sincronizzate agli Accordi</h2>
-      <p class="sub">Incolla il testo del brano (una frase per riga): le righe si distribuiscono e si sincronizzano automaticamente con gli accordi in tempo reale.</p>
-      <div class="row">
-        <textarea id="lyricsInput" placeholder="Scrivi o incolla qui il testo della canzone (una riga per strofa/frase)..."></textarea>
-      </div>
-      <div class="row">
-        <button id="btnSyncLyrics" class="primary">Sincronizza Testo agli Accordi</button>
-        <button id="btnClearLyrics">Svuota Testo</button>
-      </div>
+      <h2>Testo Sincronizzato Automaticamente agli Accordi</h2>
+      <p class="sub">Estratto automaticamente dalla voce separata con timestamp e accordo attivo: clicca su una riga per saltare a quel punto.</p>
       <div id="lyricsBox" class="lyrics-box">
-        <div class="sub">Nessun testo sincronizzato ancora.</div>
+        <div class="sub">Carica ed elabora un brano per vedere il testo sincronizzato.</div>
       </div>
     </div>
 
@@ -443,7 +429,7 @@
     let useItalian = true;
     let transposeSemitones = 0;
     let rawChords = [];
-    let syncedLyrics = [];
+    let rawLyrics = [];
     let audioCtx = null;
     let tracks = {};
     let isPlaying = false;
@@ -519,7 +505,6 @@
     async function checkHealth() {
       const base = getBaseUrl();
       if (!base) return;
-      setStatus("Verifica connessione con Colab in corso...");
       try {
         const res = await fetch(`${base}/health`, {
           headers: { "ngrok-skip-browser-warning": "true" }
@@ -527,67 +512,45 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         el("connBadge").textContent = "Colab Connesso";
         el("connBadge").className = "badge ok";
-        setStatus("Connessione attiva con Colab.");
         if (el("audioFile").files.length > 0) el("btnProcess").disabled = false;
       } catch (err) {
         el("connBadge").textContent = "Non raggiungibile";
         el("connBadge").className = "badge warn";
-        setStatus("Dettaglio connessione: " + err.message + " — apri " + base + "/health in una nuova scheda per verificare.");
       }
     }
 
+    el("backendUrl").addEventListener("change", checkHealth);
     el("btnPing").addEventListener("click", checkHealth);
     el("audioFile").addEventListener("change", () => {
       el("btnProcess").disabled = el("audioFile").files.length === 0;
     });
 
-    function buildSyncedLyrics() {
-      const lines = el("lyricsInput").value
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-      if (!lines.length) {
-        syncedLyrics = [];
-        renderLyrics();
-        return;
-      }
-
-      const totalTime = durationSec > 0
-        ? durationSec
-        : (rawChords.length ? rawChords[rawChords.length - 1].time + 4 : lines.length * 4);
-
-      const step = totalTime / lines.length;
-      syncedLyrics = lines.map((text, idx) => {
-        const t = Number((idx * step).toFixed(2));
-        return {
-          time: t,
-          text,
-          chord: getChordAtTime(t)
-        };
-      });
-
-      renderLyrics();
-      updateLyricsAt(getCurrentTime());
+    function getSyncedLyricsWithChords() {
+      return rawLyrics.map((item) => ({
+        time: item.time,
+        end: item.end,
+        text: item.text,
+        chord: getChordAtTime(item.time)
+      }));
     }
 
     function renderLyrics() {
       const box = el("lyricsBox");
       box.innerHTML = "";
-      if (!syncedLyrics.length) {
-        box.innerHTML = `<div class="sub">Nessun testo sincronizzato ancora.</div>`;
+      const items = getSyncedLyricsWithChords();
+      if (!items.length) {
+        box.innerHTML = `<div class="sub">Nessun testo rilevato automaticamente per questo brano.</div>`;
         return;
       }
-      syncedLyrics.forEach((item) => {
+      items.forEach((item) => {
         const row = document.createElement("div");
         row.className = "lyric-line";
-        const chordText = formatChord(item.chord);
         row.innerHTML = `
           <div>
             <span class="lyric-time">[${formatTime(item.time)}]</span>
             <span style="margin-left:8px;">${item.text}</span>
           </div>
-          <span class="lyric-chord">${chordText}</span>
+          <span class="lyric-chord">${formatChord(item.chord)}</span>
         `;
         row.addEventListener("click", () => {
           if (durationSec > 0) jumpTo(item.time);
@@ -597,11 +560,15 @@
     }
 
     function updateLyricsAt(sec) {
-      if (!syncedLyrics.length) return;
-      let activeIdx = 0;
-      for (let i = 0; i < syncedLyrics.length; i++) {
-        if (syncedLyrics[i].time <= sec) activeIdx = i;
-        else break;
+      const items = getSyncedLyricsWithChords();
+      if (!items.length) return;
+      let activeIdx = -1;
+      for (let i = 0; i < items.length; i++) {
+        if (sec >= items[i].time && sec <= (items[i].end || items[i].time + 4)) {
+          activeIdx = i;
+          break;
+        }
+        if (items[i].time <= sec) activeIdx = i;
       }
       const rows = document.querySelectorAll(".lyric-line");
       rows.forEach((r, idx) => {
@@ -612,13 +579,6 @@
         }
       });
     }
-
-    el("btnSyncLyrics").addEventListener("click", buildSyncedLyrics);
-    el("btnClearLyrics").addEventListener("click", () => {
-      el("lyricsInput").value = "";
-      syncedLyrics = [];
-      renderLyrics();
-    });
 
     function refreshHarmonicUI() {
       el("detectedKey").textContent = estimateKey(rawChords);
@@ -916,7 +876,7 @@
 
       stopPlayback();
       el("btnProcess").disabled = true;
-      setStatus("Caricamento brano su Colab in corso... Demucs sta separando gli strumenti (può richiedere 20-60s).");
+      setStatus("Elaborazione su Colab in corso (separazione tracce + accordi + testo)... attendi 30-90s.");
 
       try {
         const formData = new FormData();
@@ -956,6 +916,7 @@
         }
 
         rawChords = data.chords || [];
+        rawLyrics = data.lyrics || [];
         transposeSemitones = 0;
         el("keySelect").value = "0";
 
@@ -968,9 +929,6 @@
         el("btnToggleLoop").classList.remove("active-warn");
 
         renderStemsUI();
-        if (el("lyricsInput").value.trim()) {
-          buildSyncedLyrics();
-        }
         refreshHarmonicUI();
         updateTimeAndChords(0);
 
@@ -980,9 +938,9 @@
           "btnClearLoop", "btnCountIn", "btnExportChords"
         ].forEach((id) => el(id).disabled = false);
 
-        setStatus("Pronto! Tutti gli strumenti, gli accordi e il testo sono pronti.");
+        setStatus("Pronto! Tracce separate, accordi in italiano e testo sincronizzato sono attivi.");
       } catch (err) {
-        setStatus("Errore: " + err.message + " — verifica che la cella su Colab sia ancora attiva.");
+        setStatus("Errore: " + err.message + " — verifica che la cella su Colab sia ancora attiva e che l'URL sia corretto.");
       } finally {
         el("btnProcess").disabled = false;
       }
